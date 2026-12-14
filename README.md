@@ -44,4 +44,4 @@ Isso gera `build/app.apk`, assinado e pronto para instalar. Observação: se o c
 
 ## Versão
 
-Atual: **2.4** (versionCode 6, minSdk 26).
+Atual: **2.7** (versionCode 9, minSdk 26). A v2.7 corrige a tela em branco da v2.5 (espaçador do HUD esticando a altura) e adiciona guardas de câmera, selos de preço legíveis e zoom inicial no bloco possuído.

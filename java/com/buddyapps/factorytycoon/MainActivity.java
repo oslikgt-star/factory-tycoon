@@ -14,12 +14,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.WindowInsets;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.WindowManager;
+import android.util.Log;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -678,6 +680,7 @@ public class MainActivity extends Activity {
         hud.setOrientation(LinearLayout.HORIZONTAL);
         hud.setBackgroundColor(0xFF1D2F3F);
         hud.setPadding(dp(10), dp(8), dp(10), dp(8));
+        hud.setGravity(Gravity.TOP);
         hud.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showMarket(); }
         });
@@ -707,7 +710,9 @@ public class MainActivity extends Activity {
         stockView.setPadding(dp(10), dp(4), dp(10), dp(4));
         stockView.setBackgroundResource(R.drawable.bg_hud_chip);
         stockView.setText("📦 0");
-        hud.addView(stockView, new LinearLayout.LayoutParams(0, -2, 1f));
+        stockView.setMinWidth(dp(96)); // largura pelo conteúdo, sem esticar na HUD
+        hud.addView(stockView, new LinearLayout.LayoutParams(-2, -2));
+        hud.addView(new View(this), new LinearLayout.LayoutParams(0, dp(2), 1f)); // espaçador: altura EXPLÍCITA mínima (wrap_content inflava o HUD neste aparelho)
         TextView title = new TextView(this);
         title.setText("🏭");
         title.setTextSize(18);
@@ -1437,11 +1442,40 @@ public class MainActivity extends Activity {
         float sx(int gx, int gy) { return originX + (gx - gy) * tw() / 2f; }
         float sy(int gx, int gy) { return originY + (gx + gy) * th() / 2f; }
 
+        boolean isFinite(float f) { return !Float.isNaN(f) && !Float.isInfinite(f); }
+
+        /** Limita a origem: o centro do bloco (grade 6,6) fica a no máximo 1 tela fora do canvas. */
+        void clampOrigin() {
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            if (originX < -w) originX = -w;
+            if (originX > 2f * w) originX = 2f * w;
+            float lo = -h - 6f * th(), hi = 2f * h - 6f * th();
+            if (originY < lo) originY = lo;
+            if (originY > hi) originY = hi;
+        }
+
+        /** Guarda da câmera: zoom/origem inválidos ou mundo fora de alcance -> recentraliza. */
+        void validateCamera() {
+            if (!isFinite(zoom) || !isFinite(originX) || !isFinite(originY) || zoom <= 0f) {
+                zoom = 1f; originX = getWidth() / 2f; originY = getHeight() / 2f;
+            }
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            float bcx = originX, bcy = originY + 6f * th(); // tela do centro do bloco inicial
+            if (bcx < -w || bcx > 2f * w || bcy < -h || bcy > 2f * h) recenter();
+            else clampOrigin();
+        }
+
         void zoomAround(float fx, float fy, float factor) {
+            if (!isFinite(factor) || !isFinite(zoom) || zoom <= 0f) return;
             float nz = Math.max(0.4f, Math.min(2.6f, zoom * factor));
+            if (!isFinite(nz) || nz <= 0f) return;
             float r = nz / zoom; zoom = nz;
             originX = fx - (fx - originX) * r;
             originY = fy - (fy - originY) * r;
+            if (!isFinite(originX) || !isFinite(originY)) { recenter(); return; }
+            clampOrigin();
             invalidate();
         }
         void zoomBy(float f) { zoomAround(getWidth() / 2f, getHeight() / 2f, f); }
@@ -1450,18 +1484,31 @@ public class MainActivity extends Activity {
         void panTiles(int dx, int dy) {
             originX -= (dx - dy) * tw() / 2f;
             originY -= (dx + dy) * th() / 2f;
+            clampOrigin();
             invalidate();
+        }
+
+        /** Célula (float) sob um pixel, usando origem/zoom atuais. */
+        float[] screenToCellFloat(float px, float py) {
+            float ix = (px - originX) / (tw() / 2f);
+            float iy = (py - originY) / (th() / 2f);
+            return new float[]{(ix + iy) / 2f, (iy - ix) / 2f};
+        }
+
+        /** Zoom inicial: bloco possuído 4x4 grande e centralizado (~8,5 tiles de largura visíveis). */
+        float initialZoom(int w) {
+            float z = w / (8.5f * BASE_TW);
+            return Math.max(1.1f, Math.min(1.9f, z));
         }
 
         /** Volta ao enquadramento inicial (mesma regra do onSizeChanged). */
         void recenter() {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
-            float fitZoom = Math.min(w / (11f * BASE_TW), h / (11f * BASE_TH));
-            float z = fitZoom >= 0.8f ? fitZoom : w / (11f * BASE_TW);
-            zoom = Math.max(0.8f, Math.min(1.3f, z));
+            zoom = initialZoom(w);
             originX = w / 2f;
             originY = h / 2f - 6f * th();
+            if (!isFinite(zoom) || !isFinite(originX) || !isFinite(originY)) { zoom = 1f; originX = w / 2f; originY = h / 2f; }
             invalidate();
         }
 
@@ -1484,20 +1531,30 @@ public class MainActivity extends Activity {
                 hazardDash = new DashPathEffect(new float[]{14f, 14f}, 0f);
             }
             if (!centered) {
-                // Zoom inicial: grade inteira se couber com tiles legíveis (>=0.8 => ~67px de largura);
-                // se a altura for muito baixa, prioriza a LARGURA (corta em cima/baixo, pan resolve).
-                float fitZoom = Math.min(w / (11f * BASE_TW), h / (11f * BASE_TH));
-                float z = fitZoom >= 0.8f ? fitZoom : w / (11f * BASE_TW);
-                zoom = Math.max(0.8f, Math.min(1.3f, z));
+                // Zoom inicial pelo bloco possuído (bordas do mapa podem cortar; pan/zoom-out resolve).
+                zoom = initialZoom(w);
                 // Centro do bloco inicial (grade 6,6) no centro do canvas: 4x4 visível sem pan.
                 originX = w / 2f;
                 originY = h / 2f - 6f * th();
                 centered = true;
             } else if (ow > 0 && oh > 0 && (ow != w || oh != h)) {
-                // Rotação/resize: mantém o mesmo ponto do mundo no centro da tela.
-                originX += (w - ow) / 2f;
-                originY += (h - oh) / 2f;
+                float ratio = Math.max(Math.max(w / (float) ow, ow / (float) w),
+                                       Math.max(h / (float) oh, oh / (float) h));
+                if (!isFinite(zoom) || !isFinite(originX) || !isFinite(originY) || zoom <= 0f || ratio > 2.5f) {
+                    // Mudança brusca de display/tamanho (ex.: troca de tela virtual): reenquadra do zero.
+                    zoom = initialZoom(w);
+                    originX = w / 2f;
+                    originY = h / 2f - 6f * th();
+                } else {
+                    // Preserva o ponto do mundo no centro usando a geometria ANTIGA (origem/zoom atuais).
+                    float[] cell = screenToCellFloat(ow / 2f, oh / 2f);
+                    originX = w / 2f - (cell[0] - cell[1]) * tw() / 2f;
+                    originY = h / 2f - (cell[0] + cell[1]) * th() / 2f;
+                    clampOrigin();
+                }
             }
+            Log.d("FactoryTycoon", "onSizeChanged w=" + w + " h=" + h + " ow=" + ow + " oh=" + oh
+                    + " zoom=" + zoom + " origin=" + originX + "," + originY + " centered=" + centered);
         }
 
         Path diamond(int x, int y, float inset, float lift) {
@@ -1597,7 +1654,7 @@ public class MainActivity extends Activity {
             float cx = (Tx + Bx) / 2f, cy = (Ty + By) / 2f;
             int col = own ? (((x + y) & 1) == 0 ? 0xFF98A1AB : 0xFF87909A)
                     : (adj ? (((x + y) & 1) == 0 ? 0xFFD9A763 : 0xFFCF9752)
-                           : (((x + y) & 1) == 0 ? 0xFF57493A : 0xFF4D4033));
+                           : (((x + y) & 1) == 0 ? 0xFF555049 : 0xFF4E4842));
             diamondFill(c, x, y, 1f, 0, col);
             diamondStroke(c, x, y, 1.5f, 0, own ? 0xFF454E57 : 0xFF2E2620, 1.3f);
 
@@ -1620,24 +1677,14 @@ public class MainActivity extends Activity {
                 if (dashPhases != null) paint.setPathEffect(dashPhases[phase]);
                 c.drawPath(diamond(x, y, 3.5f, 0), paint);
                 paint.setPathEffect(null);
-                // selo de preço
-                String price = fmt$(landCost(x, y));
-                textPaint.setColor(0xFFFFD54A);
-                textPaint.setTextSize(Math.max(11f, 13f * zoom));
-                float twd = textPaint.measureText(price) + tw() * 0.34f;
-                float tht = Math.max(16f, th() * 0.62f);
-                paint.setStyle(Paint.Style.FILL); paint.setColor(0xE6123E66);
-                c.drawRoundRect(cx - twd / 2, cy - tht / 2, cx + twd / 2, cy + tht / 2, tht / 2, tht / 2, paint);
-                paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF66D9FF); paint.setStrokeWidth(1.4f);
-                c.drawRoundRect(cx - twd / 2, cy - tht / 2, cx + twd / 2, cy + tht / 2, tht / 2, tht / 2, paint);
-                c.drawText(price, cx, cy + tht * 0.36f, textPaint);
+                // selo de preço desenhado em passada própria (drawPricePills), sob as máquinas
             } else {
-                // listras de alerta nas arestas voltadas a parcelas possuídas
-                float hw = Math.max(3f, th() * 0.17f);
-                if (inWorld(x + 1, y) && owned[x + 1][y]) drawHazardLine(c, Rx, Ry, Bx, By, hw, 5);
-                if (inWorld(x - 1, y) && owned[x - 1][y]) drawHazardLine(c, Lx, Ly, Tx, Ty, hw, 5);
-                if (inWorld(x, y + 1) && owned[x][y + 1]) drawHazardLine(c, Lx, Ly, Bx, By, hw, 5);
-                if (inWorld(x, y - 1) && owned[x][y - 1]) drawHazardLine(c, Tx, Ty, Rx, Ry, hw, 5);
+                // alerta suave só nas arestas voltadas a parcelas possuídas (baixo contraste)
+                float hw = Math.max(2.5f, th() * 0.1f);
+                if (inWorld(x + 1, y) && owned[x + 1][y]) drawSoftAlertLine(c, Rx, Ry, Bx, By, hw);
+                if (inWorld(x - 1, y) && owned[x - 1][y]) drawSoftAlertLine(c, Lx, Ly, Tx, Ty, hw);
+                if (inWorld(x, y + 1) && owned[x][y + 1]) drawSoftAlertLine(c, Lx, Ly, Bx, By, hw);
+                if (inWorld(x, y - 1) && owned[x][y - 1]) drawSoftAlertLine(c, Tx, Ty, Rx, Ry, hw);
                 // decoração determinística por hash + cadeado esparso
                 int h = (x * 31 + y * 57 + 13) % 100;
                 if (h < 12) {
@@ -1653,8 +1700,37 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** Linha de alerta discreta p/ tiles bloqueados (âmbar apagado, segmentos grossos). */
+        void drawSoftAlertLine(Canvas c, float x1, float y1, float x2, float y2, float w) {
+            int seg = 4;
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(w); paint.setStrokeCap(Paint.Cap.BUTT);
+            for (int i = 0; i < seg; i++) {
+                float f0 = (float) i / seg, f1 = f0 + 1f / seg;
+                paint.setColor((i & 1) == 0 ? 0xFFC78F2E : 0xFF3A3F45);
+                c.drawLine(x1 + (x2 - x1) * f0, y1 + (y2 - y1) * f0, x1 + (x2 - x1) * f1, y1 + (y2 - y1) * f1, paint);
+            }
+        }
+
+        /** Selo de preço: largura pelo texto medido (+padding, mín. ~tile), fonte proporcional ao tile. */
+        void drawPricePill(Canvas c, int x, int y) {
+            String price = fmt$(landCost(x, y)); // "$ 250", "$ 1.150"...
+            float cx = sx(x, y) + tw() / 2f, cy = sy(x, y) + th() / 2f;
+            float font = Math.max(11f, Math.min(19f, tw() * 0.24f));
+            textPaint.setColor(0xFFFFD54A);
+            textPaint.setTextSize(font);
+            float padX = Math.max(10f, tw() * 0.18f);
+            float twd = Math.max(textPaint.measureText(price) + padX * 2f, tw() * 0.95f);
+            float tht = Math.max(18f, font * 1.7f);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0xF0123E66);
+            c.drawRoundRect(cx - twd / 2, cy - tht / 2, cx + twd / 2, cy + tht / 2, tht / 2, tht / 2, paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF66D9FF); paint.setStrokeWidth(1.5f);
+            c.drawRoundRect(cx - twd / 2, cy - tht / 2, cx + twd / 2, cy + tht / 2, tht / 2, tht / 2, paint);
+            c.drawText(price, cx, cy + font * 0.38f, textPaint);
+        }
+
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
+            validateCamera(); // zoom/origem inválidos ou mundo fora de alcance -> recenter()
             textPaint.setTextAlign(Paint.Align.CENTER);
             textPaint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
 
@@ -1673,6 +1749,10 @@ public class MainActivity extends Activity {
                     drawTile(c, x, y);
                 }
             }
+
+            // passada de selos de preço: depois do terreno, ANTES de máquinas/funcionários
+            for (int x = 0; x < WORLD; x++) for (int y = 0; y < WORLD; y++)
+                if (!owned[x][y] && isAdjacentToOwned(x, y)) drawPricePill(c, x, y);
 
             if (hoverX >= 0 && inWorld(hoverX, hoverY) && (mode == MODE_BUILD || (mode == MODE_MOVE && selected != null))) {
                 boolean ok;
@@ -2026,7 +2106,7 @@ public class MainActivity extends Activity {
                 t = new MachineType(def, shortLabel(m.typeId, def.nome), colorFor(m.typeId), roofFor(m.typeId));
             }
             int x = m.x, y = m.y;
-            float inset = tw() * 0.16f, lift = th() * 0.75f;
+            float inset = tw() * 0.06f, lift = th() * 1.0f; // prédio ~30% maior, base ancorada no tile
             Path top = diamond(x, y, inset, lift);
             float tX = sx(x, y) + tw() / 2f;
             float rX = sx(x + 1, y), rY = sy(x + 1, y) - lift;
@@ -2156,6 +2236,7 @@ public class MainActivity extends Activity {
                     if (!moved && Math.hypot(px - downX, py - downY) > dp(14)) moved = true;
                     if (moved) {
                         originX += px - lastX; originY += py - lastY;
+                        clampOrigin(); // arrasto nunca joga o mapa para fora do alcance
                         lastX = px; lastY = py;
                         updateHover(px, py);
                         invalidate();
