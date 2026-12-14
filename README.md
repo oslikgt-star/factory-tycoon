@@ -4,6 +4,18 @@ Jogo de gerenciamento e construção de fábricas (tycoon isométrico 2D) para A
 
 Comece com uma oficina e transforme-a em um império industrial: compre terrenos, construa máquinas, produza cadeias de produtos em 5 etapas (Madeira, Metal, Alimentos, Eletrônicos e Tecnologia Avançada/Robótica), venda automaticamente, contrate funcionários, pesquise tecnologias, melhore máquinas, cumpra missões e automatize com esteiras. Sem sistema de energia, conforme o design.
 
+## ⬇️ Baixar o jogo
+
+**[📥 Baixar a versão mais recente (v3.1)](https://github.com/oslikgt-star/factory-tycoon/releases/latest/download/factory-tycoon-v3.1.apk)**
+
+| Versão | Release | APK direto |
+|---|---|---|
+| **v3.1** (atual) | [v3.1](https://github.com/oslikgt-star/factory-tycoon/releases/tag/v3.1) | [factory-tycoon-v3.1.apk](https://github.com/oslikgt-star/factory-tycoon/releases/download/v3.1/factory-tycoon-v3.1.apk) |
+| v2.7 | [v2.7](https://github.com/oslikgt-star/factory-tycoon/releases/tag/v2.7) | [factory-tycoon-v2.7.apk](https://github.com/oslikgt-star/factory-tycoon/releases/download/v2.7/factory-tycoon-v2.7.apk) |
+| v2.4 | [v2.4](https://github.com/oslikgt-star/factory-tycoon/releases/tag/v2.4) | [factory-tycoon-v2.4.apk](https://github.com/oslikgt-star/factory-tycoon/releases/download/v2.4/factory-tycoon-v2.4.apk) |
+
+**Instalação:** baixe o APK, toque nele e confirme a instalação (o Android pode pedir para permitir instalações desta fonte — é seguro, é o próprio jogo). Atualizar por cima de uma versão anterior **mantém seu progresso** (dinheiro, máquinas, estoque).
+
 ## Destaques da v3.1 (redesign completo)
 
 - Cenário industrial detalhado: piso de concreto com juntas e rebites, asfalto externo com faixa de risco, parcelas compráveis com borda animada e preço em destaque.
