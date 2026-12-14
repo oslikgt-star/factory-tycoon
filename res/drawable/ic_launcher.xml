@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- fundo azul-acinzentado -->
+    <path android:fillColor="#2F3E4D"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- fumaça da chaminé -->
+    <path android:fillColor="#BFE3FF"
+        android:pathData="M66,14 m-6,0 a6,6 0 1,1 12,0 a6,6 0 1,1 -12,0 M78,8 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0" />
+    <!-- chaminé -->
+    <path android:fillColor="#8D9299"
+        android:pathData="M62,20h10v34h-10z" />
+    <path android:fillColor="#5B6066"
+        android:pathData="M62,20h10v6h-10z" />
+    <!-- corpo da fábrica -->
+    <path android:fillColor="#455A64"
+        android:pathData="M18,52h72v38h-72z" />
+    <!-- telhado serrilhado -->
+    <path android:fillColor="#546E7A"
+        android:pathData="M18,52 L34,40 L42,52 L58,40 L66,52 L82,40 L90,52 L90,58 L18,58 Z" />
+    <!-- porta -->
+    <path android:fillColor="#263238"
+        android:pathData="M48,90 v-18 h12 v18 Z" />
+    <!-- janelas acesas -->
+    <path android:fillColor="#FFD54A"
+        android:pathData="M26,64h8v8h-8zM38,64h8v8h-8zM62,64h8v8h-8zM74,64h8v8h-8z" />
+    <!-- chão -->
+    <path android:fillColor="#5E9B4A"
+        android:pathData="M8,90h92v6h-92z" />
+</vector>
