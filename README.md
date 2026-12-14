@@ -4,7 +4,7 @@ Jogo de gerenciamento e construção de fábricas (tycoon isométrico 2D) para A
 
 Comece com uma oficina e transforme-a em um império industrial: compre terrenos, construa máquinas, produza cadeias de produtos em 5 etapas (Madeira, Metal, Alimentos, Eletrônicos e Tecnologia Avançada/Robótica), venda automaticamente, contrate funcionários, pesquise tecnologias, melhore máquinas, cumpra missões e automatize com esteiras. Sem sistema de energia, conforme o design.
 
-## Destaques da v2.4 (reformulação visual)
+## Destaques da v3.1 (redesign completo)
 
 - Cenário industrial detalhado: piso de concreto com juntas e rebites, asfalto externo com faixa de risco, parcelas compráveis com borda animada e preço em destaque.
 - 11 máquinas redesenhadas com animações próprias (serra, fornalha, engrenagem, martelo, pás do moinho, braço robótico, cúpula tech), fumaça, LEDs de estado e pips de nível.
@@ -44,4 +44,4 @@ Isso gera `build/app.apk`, assinado e pronto para instalar. Observação: se o c
 
 ## Versão
 
-Atual: **2.7** (versionCode 9, minSdk 26). A v2.7 corrige a tela em branco da v2.5 (espaçador do HUD esticando a altura) e adiciona guardas de câmera, selos de preço legíveis e zoom inicial no bloco possuído.
+Atual: **3.1** (versionCode 11, minSdk 26). Redesign visual completo estilo tycoon low-poly 3D: mundo de grama com árvores e plataforma de concreto, máquinas extrudadas grandes e distintas por tipo, câmera próxima no bloco possuído, HUD em barra com chips e dock inferior compacto — sem mudar economia, sistemas ou o save. A v2.7 havia corrigido a tela em branco da v2.5 (espaçador do HUD esticando a altura).

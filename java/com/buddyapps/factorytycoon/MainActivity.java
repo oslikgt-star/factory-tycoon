@@ -105,22 +105,34 @@ public class MainActivity extends Activity {
 
     static int colorFor(String id) {
         switch (id) {
-            case "serraria": return 0xFF6B4F2A;
-            case "fundicao": return 0xFFB0432A;
-            case "oficina_mecanica": return 0xFF2E6DA4;
-            case "montadora": return 0xFF6B3FA0;
-            case "lab_tec": return 0xFF178A7A;
+            case "serraria": return 0xFFC08A4E;
+            case "marcenaria": return 0xFFD9A05B;
+            case "fundicao": return 0xFFD96C47;
+            case "oficina_mecanica": return 0xFF4A90D9;
+            case "ferramentaria": return 0xFF78909C;
+            case "moinho": return 0xFFF2E3C9;
+            case "fabrica_alimentos": return 0xFF62CE6E;
+            case "fabrica_circuitos": return 0xFF3EC6E0;
+            case "montadora": return 0xFF9B6BD6;
+            case "refinaria_avancada": return 0xFFB0BEC5;
+            case "lab_tec": return 0xFF3FC1B0;
             default: return PALETTE[Math.abs(id.hashCode()) % PALETTE.length];
         }
     }
 
     static int roofFor(String id) {
         switch (id) {
-            case "serraria": return 0xFF8A6A3B;
-            case "fundicao": return 0xFFE07A4A;
-            case "oficina_mecanica": return 0xFF4A90D9;
-            case "montadora": return 0xFF9B6BD6;
-            case "lab_tec": return 0xFF3FC1B0;
+            case "serraria": return 0xFF8A5A2E;
+            case "marcenaria": return 0xFFA8743C;
+            case "fundicao": return 0xFF8E3B26;
+            case "oficina_mecanica": return 0xFF2E6DA4;
+            case "ferramentaria": return 0xFF455A64;
+            case "moinho": return 0xFFD9A05B;
+            case "fabrica_alimentos": return 0xFF2FA84F;
+            case "fabrica_circuitos": return 0xFF1B7F9E;
+            case "montadora": return 0xFF6B3FA0;
+            case "refinaria_avancada": return 0xFF78909C;
+            case "lab_tec": return 0xFF178A7A;
             default: return PALETTE[(Math.abs(id.hashCode()) + 3) % PALETTE.length];
         }
     }
@@ -171,6 +183,9 @@ public class MainActivity extends Activity {
     double salarioRestante = 0;     // fração de $/s ainda não cobrada (salário fracionário)
     double tempoJogo = 0;           // segundos de relógio do tick (janela de $/s)
     final List<double[]> cashEvents = new ArrayList<double[]>(); // [t, delta] p/ janela 10s
+    // efeitos transitórios (não salvos): pop de construção e anel de compra de parcela
+    final Map<String, Long> popAnims = new HashMap<String, Long>();   // "tipo@x,y" -> início (ms)
+    final Map<String, Long> ringAnims = new HashMap<String, Long>();  // "x,y" -> início (ms)
     boolean saveBloqueado = false;  // save futuro/desconhecido: nunca sobrescrever
 
     int mode = MODE_BUILD;
@@ -514,6 +529,9 @@ public class MainActivity extends Activity {
         for (int i = 0; i < catalog.size(); i++) {
             final MachineType t = catalog.get(i);
             Button b = makeBigButton(t.name() + "\n" + fmt$(t.cost()));
+            b.setMinHeight(dp(52));
+            b.setMinWidth(dp(92));
+            b.setTextSize(12.5f);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { buildType = t; refreshButtons(); gameView.invalidate(); }
             });
@@ -678,7 +696,7 @@ public class MainActivity extends Activity {
         // HUD superior (toque abre o Mercado)
         LinearLayout hud = new LinearLayout(this);
         hud.setOrientation(LinearLayout.HORIZONTAL);
-        hud.setBackgroundColor(0xFF1D2F3F);
+        hud.setBackgroundResource(R.drawable.bg_hud_bar);
         hud.setPadding(dp(10), dp(8), dp(10), dp(8));
         hud.setGravity(Gravity.TOP);
         hud.setOnClickListener(new View.OnClickListener() {
@@ -691,7 +709,7 @@ public class MainActivity extends Activity {
         moneyView.setSingleLine(true);
         moneyView.setMinWidth(dp(120));
         moneyView.setText(fmtMoney()); // texto já no nascimento: nunca HUD em branco
-        moneyView.setBackgroundResource(R.drawable.bg_hud_chip);
+        moneyView.setBackgroundResource(R.drawable.bg_chip_money);
         moneyView.setPadding(dp(10), dp(4), dp(10), dp(4));
         hud.addView(moneyView, new LinearLayout.LayoutParams(-2, -2));
         cashView = new TextView(this);
@@ -700,7 +718,7 @@ public class MainActivity extends Activity {
         cashView.setSingleLine(true);
         cashView.setMinWidth(dp(76));
         cashView.setPadding(dp(10), dp(4), dp(10), dp(4));
-        cashView.setBackgroundResource(R.drawable.bg_hud_chip);
+        cashView.setBackgroundResource(R.drawable.bg_chip_green);
         cashView.setText(fmtFlow(0));
         hud.addView(cashView, new LinearLayout.LayoutParams(-2, -2));
         stockView = new TextView(this);
@@ -713,10 +731,14 @@ public class MainActivity extends Activity {
         stockView.setMinWidth(dp(96)); // largura pelo conteúdo, sem esticar na HUD
         hud.addView(stockView, new LinearLayout.LayoutParams(-2, -2));
         hud.addView(new View(this), new LinearLayout.LayoutParams(0, dp(2), 1f)); // espaçador: altura EXPLÍCITA mínima (wrap_content inflava o HUD neste aparelho)
-        TextView title = new TextView(this);
-        title.setText("🏭");
-        title.setTextSize(18);
-        hud.addView(title);
+        Button gearBtn = makeBigButton("⚙");
+        gearBtn.setBackgroundResource(R.drawable.bg_icon_btn);
+        gearBtn.setTextSize(18);
+        gearBtn.setPadding(0, 0, 0, 0);
+        gearBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showSettings(); }
+        });
+        hud.addView(gearBtn, new LinearLayout.LayoutParams(dp(52), dp(52))); // quadrado exato
         root.addView(hud, new LinearLayout.LayoutParams(-1, -2));
 
         statusView = new TextView(this);
@@ -781,14 +803,18 @@ public class MainActivity extends Activity {
 
         // barra inferior de ferramentas
         HorizontalScrollView toolbarScroll = new HorizontalScrollView(this);
-        toolbarScroll.setBackgroundColor(0xFF101A24);
+        toolbarScroll.setBackgroundColor(0x00000000);
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(dp(6), dp(6), dp(6), dp(8));
+        bar.setBackgroundResource(R.drawable.bg_dock);
+        bar.setPadding(dp(8), dp(6), dp(8), dp(6));
         final String[] labels = {"🔨 Construir", "✋ Mover", "🔄 Girar", "💥 Demolir", "🌍 Terreno", "🎥 Câmera"};
         for (int i = 0; i < labels.length; i++) {
             final int m = i;
             Button b = makeBigButton(labels[i]);
+            b.setMinHeight(dp(48));
+            b.setMinWidth(dp(80));
+            b.setTextSize(12.5f);
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { setMode(m); }
             });
@@ -811,13 +837,17 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { showSettings(); }
         });
         Button zoomIn = makeBigButton("＋");
-        zoomIn.setMinimumWidth(dp(56));
+        zoomIn.setBackgroundResource(R.drawable.bg_icon_btn);
+        zoomIn.setMinimumWidth(dp(52));
+        zoomIn.setMinHeight(dp(48));
         zoomIn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { gameView.zoomBy(1.25f); }
         });
         bar.addView(zoomIn);
         Button zoomOut = makeBigButton("－");
-        zoomOut.setMinimumWidth(dp(56));
+        zoomOut.setBackgroundResource(R.drawable.bg_icon_btn);
+        zoomOut.setMinimumWidth(dp(52));
+        zoomOut.setMinHeight(dp(48));
         zoomOut.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { gameView.zoomBy(0.8f); }
         });
@@ -876,6 +906,9 @@ public class MainActivity extends Activity {
 
     void addPanelButton(LinearLayout bar, String label, int bgRes, View.OnClickListener l) {
         Button b = makeBigButton(label);
+        b.setMinWidth(dp(64));
+        b.setMinHeight(dp(48));
+        b.setTextSize(12.5f);
         b.setBackgroundResource(bgRes);
         b.setOnClickListener(l);
         bar.addView(b);
@@ -902,7 +935,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < modeButtons.length; i++) {
             if (modeButtons[i] == null) continue;
             boolean on = (i == mode);
-            modeButtons[i].setBackgroundResource(on ? R.drawable.bg_button_gold : R.drawable.bg_button_blue);
+            modeButtons[i].setBackgroundResource(on ? R.drawable.bg_tool_selected : R.drawable.bg_tool);
             modeButtons[i].setTextColor(on ? 0xFF14202B : Color.WHITE);
         }
         if (catalogRow != null && catalogRow.getParent() != null) {
@@ -922,6 +955,8 @@ public class MainActivity extends Activity {
         marketStockViews.clear();
         panelBody.removeAllViews();
         panelTitle.setText(title);
+        panelTitle.setTextColor(Color.WHITE); // card da máquina sobrescreve p/ dourado 20sp
+        panelTitle.setTextSize(18);
         panelRoot.setVisibility(View.VISIBLE);
     }
 
@@ -936,7 +971,7 @@ public class MainActivity extends Activity {
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
-        t.setPadding(dp(4), dp(4), dp(4), dp(4));
+        t.setPadding(dp(6), dp(7), dp(6), dp(7));
         return t;
     }
 
@@ -1227,6 +1262,8 @@ public class MainActivity extends Activity {
 
     void showMachineCard(final Machine m) {
         openPanel("🔧 " + machineName(m));
+        panelTitle.setTextColor(0xFFFFD54A);
+        panelTitle.setTextSize(20);
         cardMachine = m;
         GameData.Maquina def = GameData.maquinaPorId(m.typeId);
         cardInfoView = panelText("Nível " + m.nivel + "  ·  " + machineStateText(m), 16, Color.WHITE);
@@ -1326,6 +1363,7 @@ public class MainActivity extends Activity {
                 if (money < buildType.cost()) { toast("Dinheiro insuficiente para " + buildType.name() + " (" + fmt$(buildType.cost()) + ")."); return; }
                 money -= buildType.cost(); // construção é investimento: fora do lucroLiquido/$/s
                 machines.add(new Machine(buildType.id(), x, y, 0, buildType.cost(), 1));
+                popAnims.put(buildType.id() + "@" + x + "," + y, System.currentTimeMillis());
                 selected = null; save(); updateMoney();
                 setStatus(buildType.name() + " construída em (" + x + "," + y + "). Toque outra parcela ou Mover/Girar.");
                 gameView.clearHover(); gameView.invalidate();
@@ -1387,7 +1425,9 @@ public class MainActivity extends Activity {
                             @Override public void onClick(android.content.DialogInterface d, int w) {
                                 if (money < cost) { toast("Dinheiro insuficiente."); return; }
                                 money -= cost; // terreno é investimento: fora do lucroLiquido/$/s
-                                owned[cx][cy] = true; save(); updateMoney();
+                                owned[cx][cy] = true;
+                                ringAnims.put(cx + "," + cy, System.currentTimeMillis());
+                                save(); updateMoney();
                                 setStatus("Parcela (" + cx + "," + cy + ") comprada! Agora pode construir nela.");
                                 gameView.invalidate();
                             }
@@ -1495,17 +1535,17 @@ public class MainActivity extends Activity {
             return new float[]{(ix + iy) / 2f, (iy - ix) / 2f};
         }
 
-        /** Zoom inicial: bloco possuído 4x4 grande e centralizado (~8,5 tiles de largura visíveis). */
-        float initialZoom(int w) {
-            float z = w / (8.5f * BASE_TW);
-            return Math.max(1.1f, Math.min(1.9f, z));
+        /** Zoom inicial: retrato ~5,75 tiles visíveis (tiles ~180px); paisagem pelo menor lado. */
+        float initialZoom(int w, int h) {
+            float z = h >= w ? w / (5.75f * BASE_TW) : Math.min(w, h) / (5.5f * BASE_TW);
+            return Math.max(1.2f, Math.min(2.6f, z));
         }
 
         /** Volta ao enquadramento inicial (mesma regra do onSizeChanged). */
         void recenter() {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
-            zoom = initialZoom(w);
+            zoom = initialZoom(w, h);
             originX = w / 2f;
             originY = h / 2f - 6f * th();
             if (!isFinite(zoom) || !isFinite(originX) || !isFinite(originY)) { zoom = 1f; originX = w / 2f; originY = h / 2f; }
@@ -1523,7 +1563,7 @@ public class MainActivity extends Activity {
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
             if (w <= 0 || h <= 0) return;
-            bgGradient = new LinearGradient(0, 0, 0, h, 0xFF46586B, 0xFF22303E, Shader.TileMode.CLAMP);
+            bgGradient = new LinearGradient(0, 0, 0, h, 0xFFBFE3F2, 0xFF7FB2CC, Shader.TileMode.CLAMP);
             if (dashPhases == null) {
                 dashPhases = new DashPathEffect[8];
                 for (int i = 0; i < 8; i++)
@@ -1532,7 +1572,7 @@ public class MainActivity extends Activity {
             }
             if (!centered) {
                 // Zoom inicial pelo bloco possuído (bordas do mapa podem cortar; pan/zoom-out resolve).
-                zoom = initialZoom(w);
+                zoom = initialZoom(w, h);
                 // Centro do bloco inicial (grade 6,6) no centro do canvas: 4x4 visível sem pan.
                 originX = w / 2f;
                 originY = h / 2f - 6f * th();
@@ -1542,7 +1582,7 @@ public class MainActivity extends Activity {
                                        Math.max(h / (float) oh, oh / (float) h));
                 if (!isFinite(zoom) || !isFinite(originX) || !isFinite(originY) || zoom <= 0f || ratio > 2.5f) {
                     // Mudança brusca de display/tamanho (ex.: troca de tela virtual): reenquadra do zero.
-                    zoom = initialZoom(w);
+                    zoom = initialZoom(w, h);
                     originX = w / 2f;
                     originY = h / 2f - 6f * th();
                 } else {
@@ -1617,7 +1657,8 @@ public class MainActivity extends Activity {
             c.drawLine(cx + s, cy + hgt * 0.5f, cx, cy + s * 0.5f + hgt * 0.5f, paint);
         }
 
-        void drawAsphaltAndBorder(Canvas c) {
+        /** Base de grama sob o mapa + caminho de terra ao longo da borda sul. */
+        void drawGrassBase(Canvas c) {
             float tw2 = tw(), th2 = th();
             float Tx = sx(-2, -2) + tw2 / 2f, Ty = sy(-2, -2);
             float Rx = sx(14, -2), Ry = sy(14, -2);
@@ -1625,23 +1666,56 @@ public class MainActivity extends Activity {
             float Lx = sx(-2, 14), Ly = sy(-2, 14);
             Path area = new Path();
             area.moveTo(Tx, Ty); area.lineTo(Rx, Ry); area.lineTo(Bx, By); area.lineTo(Lx, Ly); area.close();
-            paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF39414A);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF79B657);
             c.drawPath(area, paint);
-            c.save(); c.clipPath(area);
-            paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF434C56); paint.setStrokeWidth(1.2f);
-            for (float gx = -6 * tw2; gx < getWidth() + 6 * tw2; gx += tw2 * 0.85f)
-                c.drawLine(gx, -th2 * 4, gx + tw2 * 3, getHeight() + th2 * 4, paint);
-            c.restore();
-            // faixa de risco ao redor do mapa 12x12
-            float wTx = sx(0, 0) + tw2 / 2f, wTy = sy(0, 0);
+            // manchas determinísticas esparsas na grama externa
+            paint.setColor(0xFF8CC46A);
+            for (int i = 0; i < 26; i++) {
+                float gx = -1.5f + (i * 37 % 15), gy = -1.5f + (i * 53 % 15);
+                if (gx >= 0 && gx < 12 && gy >= 0 && gy < 12) continue;
+                float px = sx((int) gx, (int) gy) + tw2 / 2f + (i * 29 % 40) - 20;
+                float py = sy((int) gx, (int) gy) + th2 / 2f + (i * 41 % 20) - 10;
+                c.drawOval(px - tw2 * 0.3f, py - th2 * 0.18f, px + tw2 * 0.3f, py + th2 * 0.18f, paint);
+            }
+            // caminho de terra batida ao longo da borda sul (fora dos tiles)
             float wRx = sx(12, 0), wRy = sy(12, 0);
             float wBx = sx(12, 12) - tw2 / 2f, wBy = sy(12, 12);
             float wLx = sx(0, 12), wLy = sy(0, 12);
-            float hw = Math.max(4f, th2 * 0.3f);
-            drawHazardLine(c, wTx, wTy, wRx, wRy, hw, 16);
-            drawHazardLine(c, wRx, wRy, wBx, wBy, hw, 16);
-            drawHazardLine(c, wBx, wBy, wLx, wLy, hw, 16);
-            drawHazardLine(c, wLx, wLy, wTx, wTy, hw, 16);
+            float offY = th2 * 0.55f;
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setColor(0xFFC2A06B); paint.setStrokeWidth(Math.max(6f, th2 * 0.85f));
+            Path dirt = new Path();
+            dirt.moveTo(wRx, wRy + offY); dirt.lineTo(wBx, wBy + offY); dirt.lineTo(wLx, wLy + offY);
+            c.drawPath(dirt, paint);
+            paint.setColor(0xFFB08D57); paint.setStrokeWidth(Math.max(3f, th2 * 0.4f));
+            c.drawPath(dirt, paint);
+        }
+
+        boolean nearOwned(int x, int y, int r) {
+            for (int i = x - r; i <= x + r; i++) for (int j = y - r; j <= y + r; j++)
+                if (inWorld(i, j) && owned[i][j]) return true;
+            return false;
+        }
+
+        /** Saia lateral 3D + linha amarela pintada numa aresta do tile. */
+        void drawPlatformEdge(Canvas c, float x1, float y1, float x2, float y2, float cx, float cy, boolean skirt) {
+            float skirtH = th() * 0.34f;
+            if (skirt) {
+                Path quad = new Path();
+                quad.moveTo(x1, y1); quad.lineTo(x2, y2);
+                quad.lineTo(x2, y2 + skirtH); quad.lineTo(x1, y1 + skirtH); quad.close();
+                paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF8E959D);
+                c.drawPath(quad, paint);
+                paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF5C646D); paint.setStrokeWidth(Math.max(1f, 1.3f * zoom));
+                c.drawPath(quad, paint);
+            }
+            // linha amarela fina, recuada para dentro do tile
+            float inX = (cx - (x1 + x2) / 2f), inY = (cy - (y1 + y2) / 2f);
+            float il = (float) Math.hypot(inX, inY);
+            if (il > 0) { inX = inX / il * th() * 0.22f; inY = inY / il * th() * 0.22f; }
+            paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFFE8C33A);
+            paint.setStrokeWidth(Math.max(1.5f, 2f * zoom)); paint.setStrokeCap(Paint.Cap.BUTT);
+            c.drawLine(x1 + inX, y1 + inY, x2 + inX, y2 + inY, paint);
         }
 
         void drawTile(Canvas c, int x, int y) {
@@ -1652,50 +1726,88 @@ public class MainActivity extends Activity {
             float Bx = sx(x + 1, y + 1) - tw() / 2f, By = sy(x + 1, y + 1);
             float Lx = sx(x, y + 1), Ly = sy(x, y + 1);
             float cx = (Tx + Bx) / 2f, cy = (Ty + By) / 2f;
-            int col = own ? (((x + y) & 1) == 0 ? 0xFF98A1AB : 0xFF87909A)
-                    : (adj ? (((x + y) & 1) == 0 ? 0xFFD9A763 : 0xFFCF9752)
-                           : (((x + y) & 1) == 0 ? 0xFF555049 : 0xFF4E4842));
-            diamondFill(c, x, y, 1f, 0, col);
-            diamondStroke(c, x, y, 1.5f, 0, own ? 0xFF454E57 : 0xFF2E2620, 1.3f);
+            int col = own ? (((x + y) & 1) == 0 ? 0xFFC9CDD2 : 0xFFBFC5CC) : 0xFF79B657;
 
             if (own) {
-                // juntas de dilatação (linhas entre pontos médios das arestas)
-                paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF6E777F); paint.setStrokeWidth(Math.max(1f, 1.1f * zoom));
+                // saia 3D só nas arestas frontais voltadas ao não-possuído (silhueta visível)
+                boolean eR = !inWorld(x + 1, y) || !owned[x + 1][y];
+                boolean eB = !inWorld(x, y + 1) || !owned[x][y + 1];
+                if (eR) drawPlatformEdge(c, Rx, Ry, Bx, By, cx, cy, true);
+                if (eB) drawPlatformEdge(c, Lx, Ly, Bx, By, cx, cy, true);
+            }
+            diamondFill(c, x, y, 1f, 0, col);
+            if (own) {
+                diamondStroke(c, x, y, 1.5f, 0, 0xFF79828C, 1.3f);
+                // linha amarela pintada SÓ no perímetro frontal real (eR/eB), nunca no meio
+                boolean eR = !inWorld(x + 1, y) || !owned[x + 1][y];
+                boolean eB = !inWorld(x, y + 1) || !owned[x][y + 1];
+                if (eR) drawPlatformEdge(c, Rx, Ry, Bx, By, cx, cy, false);
+                if (eB) drawPlatformEdge(c, Lx, Ly, Bx, By, cx, cy, false);
+                // juntas finas e claras de dilatação
+                paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFFB9C0C7); paint.setStrokeWidth(Math.max(0.8f, 0.9f * zoom));
                 c.drawLine((Tx + Rx) / 2, (Ty + Ry) / 2, (Lx + Bx) / 2, (Ly + By) / 2, paint);
                 c.drawLine((Tx + Lx) / 2, (Ty + Ly) / 2, (Rx + Bx) / 2, (Ry + By) / 2, paint);
-                // rebites nos cantos
-                paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF4E565F);
-                float rr = Math.max(1.3f, 1.9f * zoom);
-                float[][] pts = {{Tx, Ty}, {Rx, Ry}, {Bx, By}, {Lx, Ly}};
-                for (float[] p : pts) c.drawCircle(cx + (p[0] - cx) * 0.78f, cy + (p[1] - cy) * 0.78f, rr, paint);
-            } else if (adj) {
-                // borda tracejada animada (marching ants, efeitos pré-fabricados)
-                long now = System.currentTimeMillis();
-                int phase = (int) ((now / 140 + (x + y)) % 8);
-                paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFFFF9E1B);
-                paint.setStrokeWidth(Math.max(2f, 2.6f * zoom));
-                if (dashPhases != null) paint.setPathEffect(dashPhases[phase]);
-                c.drawPath(diamond(x, y, 3.5f, 0), paint);
-                paint.setPathEffect(null);
-                // selo de preço desenhado em passada própria (drawPricePills), sob as máquinas
             } else {
-                // alerta suave só nas arestas voltadas a parcelas possuídas (baixo contraste)
-                float hw = Math.max(2.5f, th() * 0.1f);
-                if (inWorld(x + 1, y) && owned[x + 1][y]) drawSoftAlertLine(c, Rx, Ry, Bx, By, hw);
-                if (inWorld(x - 1, y) && owned[x - 1][y]) drawSoftAlertLine(c, Lx, Ly, Tx, Ty, hw);
-                if (inWorld(x, y + 1) && owned[x][y + 1]) drawSoftAlertLine(c, Lx, Ly, Bx, By, hw);
-                if (inWorld(x, y - 1) && owned[x][y - 1]) drawSoftAlertLine(c, Tx, Ty, Rx, Ry, hw);
-                // decoração determinística por hash + cadeado esparso
-                int h = (x * 31 + y * 57 + 13) % 100;
-                if (h < 12) {
-                    paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF6E777F);
-                    c.drawOval(cx - tw() * 0.16f, cy - th() * 0.14f, cx + tw() * 0.1f, cy + th() * 0.16f, paint);
-                    paint.setColor(0xFF596068);
-                    c.drawOval(cx + tw() * 0.02f, cy - th() * 0.2f, cx + tw() * 0.22f, cy + th() * 0.06f, paint);
-                } else if (h < 22) {
-                    drawCrateAt(c, cx - tw() * 0.08f, cy, tw() * 0.2f);
-                } else if (h < 40) {
-                    drawLock(c, cx, cy, Math.min(14f, tw() * 0.2f));
+                // grama contínua: overlay translúcido sutil por tile, sem stroke (sem tabuleiro)
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.argb(11, ((x + y) & 1) == 0 ? 255 : 14, ((x + y) & 1) == 0 ? 255 : 66, ((x + y) & 1) == 0 ? 255 : 22));
+                c.drawPath(diamond(x, y, 1f, 0), paint);
+                // mancha suave determinística para quebrar o padrão
+                int mh = (x * 41 + y * 67 + 7) % 100;
+                if (mh < 26) {
+                    float mx = cx + ((x * 29 + y * 13) % 21 - 10) * tw() * 0.012f;
+                    float my = cy + ((x * 17 + y * 31) % 13 - 6) * th() * 0.02f;
+                    paint.setColor(Color.argb(16, 24, 84, 30));
+                    c.drawOval(mx - tw() * 0.22f, my - th() * 0.12f, mx + tw() * 0.22f, my + th() * 0.12f, paint);
+                }
+            }
+            if (adj) {
+                // marcadores de canto âmbar com pulso sutil (corner brackets)
+                long now = System.currentTimeMillis();
+                int alpha = (int) (165 + 75 * Math.sin(now / 420.0 + (x + y) * 0.7));
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(Color.argb(alpha, 255, 176, 32));
+                paint.setStrokeWidth(Math.max(2f, 2.6f * zoom)); paint.setStrokeCap(Paint.Cap.ROUND);
+                float arm = tw() * 0.2f, ins = tw() * 0.07f;
+                float[][] corn = {{Tx, Ty}, {Rx, Ry}, {Bx, By}, {Lx, Ly}};
+                float[][] dirA = {{0.5f, 0.25f}, {0.5f, -0.25f}, {-0.5f, -0.25f}, {-0.5f, 0.25f}};
+                for (int k = 0; k < 4; k++) {
+                    float kx = corn[k][0], ky = corn[k][1];
+                    float mx = cx + (kx - cx) * 0.82f, my = cy + (ky - cy) * 0.82f; // recua ao centro
+                    float dx1 = -dirA[k][1] * arm * 2f, dy1 = dirA[k][0] * arm; // ao longo de uma aresta
+                    float dx2 = dirA[k][0] * arm * 2f * 0.5f, dy2 = -dirA[k][1] * arm * 2f * 0.5f;
+                    c.drawLine(mx + ins * 0.2f, my, mx + dx1, my + dy1 * 0.5f, paint);
+                    c.drawLine(mx, my, mx + dx2, my + dy2, paint);
+                }
+            } else {
+                // bloqueado: decoração esparsa só longe das parcelas possuídas/compráveis
+                if (!nearOwned(x, y, 2)) {
+                    int h = (x * 31 + y * 57 + 13) % 100;
+                    if (h < 10) {
+                        // árvore low-poly: sombra + tronco + cone/esfera
+                        paint.setStyle(Paint.Style.FILL); paint.setColor(Color.argb(70, 20, 50, 15));
+                        c.drawOval(cx - tw() * 0.18f, cy + th() * 0.02f, cx + tw() * 0.18f, cy + th() * 0.22f, paint);
+                        paint.setColor(0xFF7A4A21);
+                        c.drawRect(cx - tw() * 0.03f, cy - th() * 0.28f, cx + tw() * 0.03f, cy + th() * 0.08f, paint);
+                        paint.setColor(0xFF2E7D32);
+                        Path cone = new Path();
+                        cone.moveTo(cx, cy - th() * 1.05f); cone.lineTo(cx - tw() * 0.2f, cy - th() * 0.2f); cone.lineTo(cx + tw() * 0.2f, cy - th() * 0.2f); cone.close();
+                        c.drawPath(cone, paint);
+                        paint.setColor(0xFF43A047);
+                        Path cone2 = new Path();
+                        cone2.moveTo(cx, cy - th() * 1.3f); cone2.lineTo(cx - tw() * 0.13f, cy - th() * 0.55f); cone2.lineTo(cx + tw() * 0.13f, cy - th() * 0.55f); cone2.close();
+                        c.drawPath(cone2, paint);
+                    } else if (h < 17) {
+                        paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF8A9299);
+                        c.drawOval(cx - tw() * 0.15f, cy - th() * 0.12f, cx + tw() * 0.09f, cy + th() * 0.14f, paint);
+                        paint.setColor(0xFF6E777F);
+                        c.drawOval(cx + tw() * 0.01f, cy - th() * 0.18f, cx + tw() * 0.2f, cy + th() * 0.05f, paint);
+                    } else if (h < 23) {
+                        paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF43A047);
+                        c.drawCircle(cx - tw() * 0.08f, cy - th() * 0.18f, th() * 0.3f, paint);
+                        paint.setColor(0xFF2E7D32);
+                        c.drawCircle(cx + tw() * 0.09f, cy - th() * 0.08f, th() * 0.22f, paint);
+                    }
                 }
             }
         }
@@ -1711,19 +1823,20 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** Selo de preço: largura pelo texto medido (+padding, mín. ~tile), fonte proporcional ao tile. */
+        /** Etiqueta de preço junto ao vértice INFERIOR do tile (nunca cobre o centro). */
         void drawPricePill(Canvas c, int x, int y) {
             String price = fmt$(landCost(x, y)); // "$ 250", "$ 1.150"...
-            float cx = sx(x, y) + tw() / 2f, cy = sy(x, y) + th() / 2f;
-            float font = Math.max(11f, Math.min(19f, tw() * 0.24f));
+            float bx = sx(x + 1, y + 1) - tw() / 2f, by = sy(x + 1, y + 1); // vértice inferior
+            float font = Math.max(10f, Math.min(15f, tw() * 0.17f));
             textPaint.setColor(0xFFFFD54A);
             textPaint.setTextSize(font);
-            float padX = Math.max(10f, tw() * 0.18f);
-            float twd = Math.max(textPaint.measureText(price) + padX * 2f, tw() * 0.95f);
-            float tht = Math.max(18f, font * 1.7f);
-            paint.setStyle(Paint.Style.FILL); paint.setColor(0xF0123E66);
+            float padX = Math.max(7f, tw() * 0.12f);
+            float twd = Math.max(textPaint.measureText(price) + padX * 2f, tw() * 0.55f);
+            float tht = Math.max(15f, font * 1.65f);
+            float cx = bx, cy = by - tht * 0.35f;
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.argb(205, 16, 35, 59));
             c.drawRoundRect(cx - twd / 2, cy - tht / 2, cx + twd / 2, cy + tht / 2, tht / 2, tht / 2, paint);
-            paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF66D9FF); paint.setStrokeWidth(1.5f);
+            paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF66D9FF); paint.setStrokeWidth(1.2f);
             c.drawRoundRect(cx - twd / 2, cy - tht / 2, cx + twd / 2, cy + tht / 2, tht / 2, tht / 2, paint);
             c.drawText(price, cx, cy + font * 0.38f, textPaint);
         }
@@ -1740,7 +1853,7 @@ public class MainActivity extends Activity {
             c.drawRect(0, 0, getWidth(), getHeight(), paint);
             paint.setShader(null);
 
-            drawAsphaltAndBorder(c);
+            drawGrassBase(c);
 
             for (int s = 0; s <= 2 * (WORLD - 1); s++) {
                 for (int x = 0; x < WORLD; x++) {
@@ -1774,6 +1887,34 @@ public class MainActivity extends Activity {
             }
             if (selected != null && (mode == MODE_MOVE || mode == MODE_ROTATE || mode == MODE_DEMOLISH || mode == MODE_CAMERA)) {
                 diamondStroke(c, selected.x, selected.y, 2f, 0, 0xFFFFFFFF, Math.max(2f, 3f * zoom));
+                // anel elíptico pulsante ao redor da base (sem texto)
+                long nowS = System.currentTimeMillis();
+                int aS = (int) (170 + 70 * Math.sin(nowS / 300.0));
+                float scx = sx(selected.x, selected.y) + tw() / 2f, scy = sy(selected.x, selected.y) + th() / 2f;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(Color.argb(aS, 255, 213, 74));
+                paint.setStrokeWidth(Math.max(2f, 2.6f * zoom));
+                c.drawOval(scx - tw() * 0.54f, scy - th() * 0.16f, scx + tw() * 0.54f, scy + th() * 0.34f, paint);
+            }
+
+            // anéis expansivos de compra de parcela (transitórios, ~700ms)
+            if (!ringAnims.isEmpty()) {
+                long nowR = System.currentTimeMillis();
+                Iterator<Map.Entry<String, Long>> itr = ringAnims.entrySet().iterator();
+                while (itr.hasNext()) {
+                    Map.Entry<String, Long> e = itr.next();
+                    long age = nowR - e.getValue();
+                    if (age >= 700) { itr.remove(); continue; }
+                    float f = age / 700f;
+                    String[] parts = e.getKey().split(",");
+                    int rx = Integer.parseInt(parts[0]), ry = Integer.parseInt(parts[1]);
+                    float rcx = sx(rx, ry) + tw() / 2f, rcy = sy(rx, ry) + th() / 2f;
+                    paint.setStyle(Paint.Style.STROKE);
+                    paint.setColor(Color.argb((int) ((1f - f) * 220), 255, 176, 32));
+                    paint.setStrokeWidth(Math.max(2f, 3f * zoom));
+                    c.drawOval(rcx - tw() * (0.3f + 0.65f * f), rcy - th() * (0.12f + 0.3f * f),
+                               rcx + tw() * (0.3f + 0.65f * f), rcy + th() * (0.28f + 0.42f * f), paint);
+                }
             }
 
             List<Machine> sorted = new ArrayList<Machine>(machines);
@@ -1832,12 +1973,13 @@ public class MainActivity extends Activity {
                 float s = (float) (((now / 1500.0) % 1.0) * 1.6 - 0.8);
                 drawCrateAt(c, cx + vx * s, cy + vy * s - th() * 0.42f, tw() * 0.17f);
             }
-            textPaint.setColor(0xFFFFFFFF);
-            textPaint.setTextSize(Math.max(9f, 10f * zoom));
-            c.drawText("ESTEIRA", cx, cy - th() * 0.55f, textPaint);
+            // (sem texto flutuante na esteira)
         }
 
         void drawWorker(Canvas c, float wx, float wy, int idx, long now) {
+            // sombra elíptica sob os pés
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.argb(60, 0, 0, 0));
+            c.drawOval(wx - tw() * 0.12f, wy - th() * 0.02f, wx + tw() * 0.12f, wy + th() * 0.1f, paint);
             float bob = (float) (Math.sin(now / 280.0 + idx * 1.7) * th() * 0.05);
             float swing = (float) Math.sin(now / 180.0 + idx * 2.1);
             float wBody = tw() * 0.16f;
@@ -1891,7 +2033,9 @@ public class MainActivity extends Activity {
                     wx = sx(t[0], t[1]) + tw() / 2f + ((i * 37) % 5 - 2) * tw() * 0.08f;
                     wy = sy(t[0], t[1]) + th() / 2f + ((i * 53) % 5 - 2) * th() * 0.12f;
                 }
+                c.save(); c.translate(wx, wy); c.scale(0.78f, 0.78f); c.translate(-wx, -wy);
                 drawWorker(c, wx, wy, i, now);
+                c.restore();
             }
         }
 
@@ -2097,8 +2241,46 @@ public class MainActivity extends Activity {
             }
         }
 
+        void drawPopDust(Canvas c, Machine m) {
+            String key = m.typeId + "@" + m.x + "," + m.y;
+            Long st = popAnims.get(key);
+            if (st == null) return;
+            long age = System.currentTimeMillis() - st;
+            if (age >= 600) { popAnims.remove(key); return; }
+            float f = age / 600f;
+            float gx = sx(m.x, m.y) + tw() / 2f, gy = sy(m.x, m.y) + th() / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            for (int i = 0; i < 6; i++) {
+                double a = i * Math.PI / 3.0 + (m.x * 7 + m.y * 13) % 3;
+                float dist = tw() * (0.15f + 0.4f * f);
+                paint.setColor(Color.argb((int) ((1f - f) * 160), 214, 202, 180));
+                c.drawCircle(gx + (float) (Math.cos(a) * dist), gy + (float) (Math.sin(a) * dist * 0.5),
+                        Math.max(2f, th() * (0.07f + 0.11f * f)), paint);
+            }
+        }
+
         void drawMachine(Canvas c, Machine m) {
-            if (isBelt(m)) { drawBelt(c, m); return; }
+            if (isBelt(m)) { drawBelt(c, m); drawPopDust(c, m); return; }
+            // pop de construção: escala 0,85 -> 1 em 600ms (mapa transitório, não salvo)
+            String key = m.typeId + "@" + m.x + "," + m.y;
+            Long st = popAnims.get(key);
+            boolean saved = false;
+            if (st != null) {
+                long age = System.currentTimeMillis() - st;
+                if (age < 600) {
+                    float t = age / 600f;
+                    float sc = 0.85f + 0.15f * t;
+                    float gx = sx(m.x, m.y) + tw() / 2f, gy = sy(m.x, m.y) + th() / 2f;
+                    c.save(); c.translate(gx, gy); c.scale(sc, sc); c.translate(-gx, -gy);
+                    saved = true;
+                } else popAnims.remove(key);
+            }
+            drawMachineInner(c, m);
+            if (saved) c.restore();
+            drawPopDust(c, m);
+        }
+
+        void drawMachineInner(Canvas c, Machine m) {
             MachineType t = typeById(m.typeId);
             if (t == null) {
                 GameData.Maquina def = GameData.maquinaPorId(m.typeId);
@@ -2106,7 +2288,7 @@ public class MainActivity extends Activity {
                 t = new MachineType(def, shortLabel(m.typeId, def.nome), colorFor(m.typeId), roofFor(m.typeId));
             }
             int x = m.x, y = m.y;
-            float inset = tw() * 0.06f, lift = th() * 1.0f; // prédio ~30% maior, base ancorada no tile
+            float inset = tw() * 0.03f, lift = th() * 1.4f; // low-poly grande: ~1,4x altura do tile, base ancorada
             Path top = diamond(x, y, inset, lift);
             float tX = sx(x, y) + tw() / 2f;
             float rX = sx(x + 1, y), rY = sy(x + 1, y) - lift;
@@ -2156,6 +2338,23 @@ public class MainActivity extends Activity {
             door.lineTo(dx0 + doorW, dy0 + doorH); door.lineTo(dx0, dy0 + doorH); door.close();
             c.drawPath(door, paint);
 
+            // janelas ciano como paralelogramos nas duas faces
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.argb(235, 127, 227, 255));
+            // face direita (R->B)
+            Path wr = new Path();
+            wr.moveTo(R_x + (B_x - R_x) * 0.28f, R_y + (B_y - R_y) * 0.28f + lift * 0.42f);
+            wr.lineTo(R_x + (B_x - R_x) * 0.62f, R_y + (B_y - R_y) * 0.62f + lift * 0.42f);
+            wr.lineTo(R_x + (B_x - R_x) * 0.62f, R_y + (B_y - R_y) * 0.62f + lift * 0.68f);
+            wr.lineTo(R_x + (B_x - R_x) * 0.28f, R_y + (B_y - R_y) * 0.28f + lift * 0.68f);
+            wr.close(); c.drawPath(wr, paint);
+            // face esquerda (L->B)
+            Path wl = new Path();
+            wl.moveTo(L_x + (B_x - L_x) * 0.3f, L_y + (B_y - L_y) * 0.3f + lift * 0.42f);
+            wl.lineTo(L_x + (B_x - L_x) * 0.58f, L_y + (B_y - L_y) * 0.58f + lift * 0.42f);
+            wl.lineTo(L_x + (B_x - L_x) * 0.58f, L_y + (B_y - L_y) * 0.58f + lift * 0.68f);
+            wl.lineTo(L_x + (B_x - L_x) * 0.3f, L_y + (B_y - L_y) * 0.3f + lift * 0.68f);
+            wl.close(); c.drawPath(wl, paint);
+
             // decoração específica do tipo (serra, fornalha, engrenagem, pás, cúpula...)
             drawDecor(c, m, ccx, topY, lift, R_x, R_y, B_x, B_y, L_x, L_y, chx, chy, chh);
 
@@ -2166,39 +2365,33 @@ public class MainActivity extends Activity {
             else paint.setColor(0xFFF44336);
             c.drawCircle(R_x - tw() * 0.06f, R_y + lift * 0.3f, Math.max(2.4f, 3.2f * zoom), paint);
 
-            // pips de nível acima do telhado
+            // pips de nível dourados na base frontal, com contorno escuro
             if (m.nivel > 1) {
-                paint.setStyle(Paint.Style.FILL); paint.setColor(0xFFFFD54A);
-                for (int i = 0; i < m.nivel; i++)
-                    c.drawCircle(ccx + (i - (m.nivel - 1) / 2f) * tw() * 0.16f, topY - th() * 0.98f, Math.max(2f, 2.8f * zoom), paint);
+                paint.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < m.nivel; i++) {
+                    float px2 = ccx + (i - (m.nivel - 1) / 2f) * tw() * 0.13f;
+                    float py2 = B_y + lift - th() * 0.14f;
+                    float rad = Math.max(2.4f, 3.2f * zoom);
+                    paint.setColor(0xFF1B2530);
+                    c.drawCircle(px2, py2, rad + Math.max(1.2f, 1.4f * zoom), paint);
+                    paint.setColor(0xFFFFD54A);
+                    c.drawCircle(px2, py2, rad, paint);
+                }
             }
 
-            textPaint.setColor(0xFFFFFFFF);
-            textPaint.setTextSize(Math.max(10f, 12f * zoom));
-            float labelY = topY - th() * 0.35f - chh * 0.35f;
-            c.drawText(t.shortName, ccx, labelY, textPaint);
-            if (m.nivel > 1) {
-                textPaint.setColor(0xFFFFD54A);
-                c.drawText("Nv" + m.nivel, ccx, labelY - th() * 0.42f, textPaint);
-            }
-
-            // indicador de produção: barra de progresso ou "OCIOSA"
-            float barY = topY - th() * 0.32f;
+            // barra de progresso COLADA na fachada, logo abaixo do telhado
+            float barY = B_y + lift * 0.16f;
             if (m.emCiclo) {
                 double ciclo = cicloEfetivo(m);
                 double frac = ciclo > 0 ? Math.min(1.0, m.progresso / ciclo) : 0;
-                float bw = tw() * 0.62f, bh = Math.max(3f, th() * 0.16f);
+                float bw = tw() * 0.46f, bh = Math.max(3f, th() * 0.16f);
                 paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF26313D);
                 c.drawRoundRect(ccx - bw / 2, barY, ccx + bw / 2, barY + bh, bh / 2, bh / 2, paint);
                 paint.setStyle(Paint.Style.STROKE); paint.setColor(0xFF66D9FF); paint.setStrokeWidth(Math.max(1f, 1.3f * zoom));
                 c.drawRoundRect(ccx - bw / 2, barY, ccx + bw / 2, barY + bh, bh / 2, bh / 2, paint);
                 paint.setStyle(Paint.Style.FILL); paint.setColor(0xFF00E676);
                 c.drawRoundRect(ccx - bw / 2, barY, ccx - bw / 2 + (float) (bw * frac), barY + bh, bh / 2, bh / 2, paint);
-            } else {
-                textPaint.setColor(0xFFFF9800);
-                textPaint.setTextSize(Math.max(9f, 10f * zoom));
-                c.drawText("● OCIOSA", ccx, barY + th() * 0.1f, textPaint);
-            }
+            } // ociosa: LED vermelho na fachada (sem texto)
         }
 
         int darken(int color, float f) {
